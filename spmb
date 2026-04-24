@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPMB SMPN 5 Panggarangan</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins&display=swap" rel="stylesheet">
+
+<style>
+*{font-family:Poppins}
+body{margin:0;background:linear-gradient(135deg,#1e3c72,#2a5298)}
+.header{text-align:center;color:#fff;padding:20px}
+.card{background:#fff;padding:20px;margin:20px auto;max-width:1100px;border-radius:12px}
+input,select{width:100%;padding:10px;margin:5px 0;border-radius:8px;border:1px solid #ccc}
+button{padding:8px 12px;background:#2a5298;color:#fff;border:none;border-radius:8px;margin:2px}
+.hidden{display:none}
+.progress{height:10px;background:#ddd;border-radius:10px}
+.progress-bar{height:10px;background:#2a5298;width:0%}
+.box{background:#eee;padding:10px;margin:5px;border-radius:8px;text-align:center}
+table{width:100%;border-collapse:collapse}
+td,th{border:1px solid #ccc;padding:6px;font-size:12px}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+<h1>SPMB SMPN 5 Panggarangan</h1>
+<img id="logoPreview" src="logo.png" width="80">
+</div>
+
+<!-- LOGIN -->
+<div class="card" id="loginPage">
+<h3>Login Siswa</h3>
+<input id="namaLogin" placeholder="Nama">
+<input id="nisnLogin" placeholder="NISN">
+<button onclick="loginSiswa()">Masuk</button>
+
+<hr>
+
+<h3>Admin</h3>
+<input id="adminUser" placeholder="Username">
+<input id="adminPass" type="password">
+<button onclick="loginAdmin()">Login</button>
+</div>
+
+<!-- FORM -->
+<div class="card hidden" id="formPage">
+<div class="progress"><div id="bar" class="progress-bar"></div></div>
+
+<input id="nama" placeholder="Nama">
+<select id="jk"><option value="">Jenis Kelamin</option><option>Laki-laki</option><option>Perempuan</option></select>
+<input id="nisn">
+<input id="nik" placeholder="NIK">
+<input id="kk" placeholder="No KK">
+<input id="tempat" placeholder="Tempat Lahir">
+<input type="date" id="tgl">
+<input id="agama" placeholder="Agama">
+<input id="anak" placeholder="Anak ke">
+<input id="alamat" placeholder="Alamat">
+<input id="rt" placeholder="RT/RW">
+<input id="kel" placeholder="Kelurahan">
+<input id="kec" placeholder="Kecamatan">
+<input id="asal" placeholder="Asal Sekolah">
+
+<h3>Data Ayah</h3>
+<input id="ayah_nama" placeholder="Nama Ayah">
+<input id="ayah_th" placeholder="Tahun Lahir">
+<input id="ayah_pend" placeholder="Pendidikan">
+<input id="ayah_kerja" placeholder="Pekerjaan">
+<input id="ayah_gaji" placeholder="Penghasilan">
+<input id="ayah_nik" placeholder="NIK">
+
+<h3>Data Ibu</h3>
+<input id="ibu_nama" placeholder="Nama Ibu">
+<input id="ibu_th" placeholder="Tahun Lahir">
+<input id="ibu_pend" placeholder="Pendidikan">
+<input id="ibu_kerja" placeholder="Pekerjaan">
+<input id="ibu_gaji" placeholder="Penghasilan">
+<input id="ibu_nik" placeholder="NIK">
+
+<input type="file" id="fileKK">
+
+<button onclick="simpan()">Simpan</button>
+<button onclick="logout()">Logout</button>
+</div>
+
+<!-- ADMIN -->
+<div class="card hidden" id="adminPage">
+<h3>Dashboard</h3>
+<input type="file" onchange="ubahLogo(event)">
+
+<div class="box" id="total"></div>
+<div class="box" id="lk"></div>
+<div class="box" id="pr"></div>
+
+<input id="search" placeholder="Cari..." onkeyup="cari()">
+
+<button onclick="downloadExcel()">Download Excel</button>
+
+<table id="tabel"></table>
+
+<button onclick="logout()">Logout</button>
+</div>
+
+<!-- FIREBASE -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+<script>
+// CONFIG FIREBASE
+const firebaseConfig = {
+  apiKey: "AIzaSyB6CiKQTXovlnbg_DQbuh5wPI6Cpq3YaIY",
+  authDomain: "spmb-7c374.firebaseapp.com",
+  databaseURL: "https://spmb-7c374.firebaseio.com",
+  projectId: "spmb-7c374"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// STATE
+let data = [];
+let usedNISN = new Set();
+
+// REALTIME
+db.ref('siswa').on('child_added', snap=>{
+  let d = snap.val();
+  if(!d) return;
+
+  d.id = snap.key;
+
+  if(data.find(x=>x.id === d.id)) return;
+
+  data.push(d);
+  usedNISN.add(d.nisn);
+
+  render();
+});
+
+db.ref('siswa').on('child_removed', snap=>{
+  let id = snap.key;
+  data = data.filter(x=>x.id !== id);
+  render();
+});
+
+// LOGIN
+function loginSiswa(){
+let n=namaLogin.value.trim();
+let i=nisnLogin.value.trim();
+
+if(!n||!i) return alert('Isi semua');
+if(usedNISN.has(i)) return alert('NISN sudah terdaftar');
+
+loginPage.classList.add('hidden');
+formPage.classList.remove('hidden');
+
+nama.value=n;
+nisn.value=i;
+}
+
+function loginAdmin(){
+if(adminUser.value==='dimas' && adminPass.value==='1234'){
+loginPage.classList.add('hidden');
+adminPage.classList.remove('hidden');
+render();
+}else alert('Login salah');
+}
+
+// SIMPAN
+function simpan(){
+
+let inputs=document.querySelectorAll('#formPage input, #formPage select');
+for(let i of inputs){
+if(!i.value){alert('Semua wajib diisi');return;}
+}
+
+if(!/^[0-9]{16}$/.test(nik.value)) return alert('NIK harus 16 digit');
+if(!/^[0-9]{16}$/.test(kk.value)) return alert('KK harus 16 digit');
+
+if(usedNISN.has(nisn.value)) return alert('NISN sudah ada');
+
+let file=fileKK.files[0];
+
+if(!file){
+pushData('');
+}else{
+let reader=new FileReader();
+reader.onload=()=>pushData(reader.result);
+reader.readAsDataURL(file);
+}
+
+function pushData(fileData){
+
+let d={
+nama:nama.value,nisn:nisn.value,jk:jk.value,
+nik:nik.value,kk:kk.value,tempat:tempat.value,
+tgl:tgl.value,agama:agama.value,anak:anak.value,
+alamat:alamat.value,rt:rt.value,kel:kel.value,
+kec:kec.value,asal:asal.value,
+
+ayah_nama:ayah_nama.value,
+ayah_th:ayah_th.value,
+ayah_pend:ayah_pend.value,
+ayah_kerja:ayah_kerja.value,
+ayah_gaji:ayah_gaji.value,
+ayah_nik:ayah_nik.value,
+
+ibu_nama:ibu_nama.value,
+ibu_th:ibu_th.value,
+ibu_pend:ibu_pend.value,
+ibu_kerja:ibu_kerja.value,
+ibu_gaji:ibu_gaji.value,
+ibu_nik:ibu_nik.value,
+
+kk_file:fileData
+};
+
+db.ref('siswa').push(d)
+.then(()=>alert('Data tersimpan'))
+.catch(()=>alert('Gagal'));
+}
+
+}
+
+// RENDER
+function render(){
+total.innerText='Total: '+data.length;
+lk.innerText='Laki: '+data.filter(x=>x.jk==='Laki-laki').length;
+pr.innerText='Perempuan: '+data.filter(x=>x.jk==='Perempuan').length;
+renderTable(data);
+}
+
+// TABEL
+function renderTable(list){
+if(list.length===0){
+tabel.innerHTML='<tr><td>Kosong</td></tr>';
+return;
+}
+
+let keys=Object.keys(list[0]).filter(k=>k!=='id');
+let html='<tr>';
+keys.forEach(k=>html+=`<th>${k}</th>`);
+html+='<th>Aksi</th></tr>';
+
+list.forEach((d,i)=>{
+html+='<tr>';
+keys.forEach(k=>html+=`<td>${d[k]||''}</td>`);
+html+=`
+<td>
+<button onclick="hapus('${d.id}')">Hapus</button>
+<button onclick="downloadKK(${i})">KK</button>
+</td></tr>`;
+});
+
+tabel.innerHTML=html;
+}
+
+// HAPUS
+function hapus(id){
+if(confirm('Hapus data?')){
+db.ref('siswa/'+id).remove();
+}
+}
+
+// SEARCH
+function cari(){
+let k=search.value.toLowerCase();
+let f=data.filter(d=>d.nama.toLowerCase().includes(k)||d.nisn.includes(k));
+renderTable(f);
+}
+
+// DOWNLOAD KK
+function downloadKK(i){
+let f=data[i].kk_file;
+if(!f) return alert('Tidak ada file');
+
+let a=document.createElement('a');
+a.href=f;
+a.download='KK_'+data[i].nama;
+a.click();
+}
+
+// EXCEL
+function downloadExcel(){
+if(data.length===0) return alert('Kosong');
+
+let keys=Object.keys(data[0]).filter(k=>k!=='id');
+let csv=keys.join(',')+'\\n';
+
+data.forEach(d=>{
+csv+=keys.map(k=>`"${d[k]||''}"`).join(',')+'\\n';
+});
+
+let a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob([csv]));
+a.download='DATA_SPMB.csv';
+a.click();
+}
+
+// LOGO
+function ubahLogo(e){
+let r=new FileReader();
+r.onload=()=>{
+logoPreview.src=r.result;
+db.ref('logo').set(r.result);
+};
+r.readAsDataURL(e.target.files[0]);
+}
+
+db.ref('logo').on('value', snap=>{
+if(snap.val()) logoPreview.src=snap.val();
+});
+
+// PROGRESS
+setInterval(()=>{
+let i=document.querySelectorAll('#formPage input, #formPage select');
+let f=[...i].filter(x=>x.value).length;
+bar.style.width=(f/i.length*100)+'%';
+},500);
+
+function logout(){location.reload();}
+</script>
+
+</body>
+</html>
